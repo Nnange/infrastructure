@@ -1,6 +1,7 @@
 ---
 - name: Patch and update home server(s)
-  hosts: homeserver         # or 'all' or specific group
+  hosts: localhost         # or 'all' or specific group
+  connection: local
   become: true                # run as root/sudo
   gather_facts: true
 

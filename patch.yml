@@ -1,0 +1,52 @@
+---
+- name: Patch and update home server(s)
+  hosts: homeserver         # or 'all' or specific group
+  become: true                # run as root/sudo
+  gather_facts: true
+
+  vars:
+    # Change to false in production if you want fully automatic (careful!)
+    need_reboot: false
+    auto_reboot: true        # set to true only if you're okay with automatic reboots
+    ansible_python_interpreter:  /usr/bin/python3
+
+  tasks:
+    - name: Upgrade all packages (security + regular updates)
+      ansible.builtin.apt:
+        upgrade: dist           # 'dist' = full upgrade like apt full-upgrade
+        autoremove: true
+        autoclean: true
+      register: apt_result
+      when: ansible_facts['os_family'] == "Debian"
+
+    - name: Check if reboot is required
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_required_file
+      when: ansible_facts['os_family'] == "Debian"
+
+    - name: Set fact if reboot needed
+      ansible.builtin.set_fact:
+        need_reboot: true
+      when:
+        - reboot_required_file.stat.exists | default(false)
+        - apt_result.changed | default(false)
+
+    - name: Reboot if kernel/packages require it (and auto_reboot is enabled)
+      ansible.builtin.reboot:
+        msg: "Reboot initiated by Ansible patching playbook"
+        connect_timeout: 5
+        reboot_timeout: 300
+        pre_reboot_delay: 0
+        post_reboot_delay: 60
+        test_command: uptime
+      when:
+        - need_reboot | bool
+        - auto_reboot | bool
+
+    - name: Notify if reboot is needed but not automatic
+      ansible.builtin.debug:
+        msg: "Reboot is required on {{ inventory_hostname }} – please do it manually soon!"
+      when:
+        - need_reboot | bool
+        - not auto_reboot | bool

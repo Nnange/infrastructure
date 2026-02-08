@@ -44,6 +44,8 @@
       when:
         - need_reboot | bool
         - auto_reboot | bool
+        - ansible_connection != "local"  # Don't reboot if we're running locally (for safety)
+        - inventory_hostname != "localhost"  # Don't reboot localhost
 
     - name: Notify if reboot is needed but not automatic
       ansible.builtin.debug:
